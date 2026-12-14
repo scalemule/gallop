@@ -32,6 +32,7 @@ export class GallopPlayerCore extends EventEmitter implements GallopPlayer {
   private container: HTMLElement;
   private config: GallopConfig;
   private video!: HTMLVideoElement;
+  private lastAudibleVolume = 1;
   private wrapper!: HTMLElement;
   private engine: IStreamingEngine | null = null;
   private state: PlayerState;
@@ -191,7 +192,17 @@ export class GallopPlayerCore extends EventEmitter implements GallopPlayer {
   private bindVideoEvents(): void {
     const v = this.video;
 
+    // With metadata-only preload, WebKit may wait for a gesture before canplay.
+    // Offer Play without claiming readiness or initiating an unsolicited download.
+    v.addEventListener('loadedmetadata', () => {
+      if (this.state.status === 'loading' && v.paused) {
+        this.loadingSpinner?.setVisible(false);
+        this.bigPlayButton?.setVisible(true);
+      }
+    });
+
     v.addEventListener('play', () => {
+      if (this.state.status === 'loading') this.updateUIState();
       this.state.transition('playing');
       this.emit('play');
     });
@@ -216,6 +227,7 @@ export class GallopPlayerCore extends EventEmitter implements GallopPlayer {
     });
 
     v.addEventListener('volumechange', () => {
+      if (v.volume > 0) this.lastAudibleVolume = v.volume;
       this.emit('volumechange', {
         volume: v.volume,
         muted: v.muted,
@@ -466,6 +478,8 @@ export class GallopPlayerCore extends EventEmitter implements GallopPlayer {
   }
 
   set volume(v: number) {
+    // Rapid slider or keyboard changes can precede the native volumechange event.
+    if (this.video.volume > 0) this.lastAudibleVolume = this.video.volume;
     this.video.volume = clamp(v, 0, 1);
   }
 
@@ -478,6 +492,12 @@ export class GallopPlayerCore extends EventEmitter implements GallopPlayer {
   }
 
   toggleMute(): void {
+    // Both zero volume and muted show the same Unmute control.
+    if (this.video.volume === 0) {
+      this.video.volume = this.lastAudibleVolume;
+      this.video.muted = false;
+      return;
+    }
     this.video.muted = !this.video.muted;
   }
 
