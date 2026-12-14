@@ -21,12 +21,11 @@ export class VolumeControl {
 
     this.muteBtn = document.createElement('button');
     this.muteBtn.className = 'gallop-btn';
-    this.muteBtn.setAttribute('aria-label', 'Mute');
+    this.muteBtn.type = 'button';
 
     this.iconHigh = svgIcon(Icons.volumeHigh);
     this.iconLow = svgIcon(Icons.volumeLow);
     this.iconMuted = svgIcon(Icons.volumeMuted);
-    this.muteBtn.appendChild(this.iconHigh);
 
     this.muteBtn.addEventListener('click', (e) => {
       e.stopPropagation();
@@ -41,7 +40,7 @@ export class VolumeControl {
 
     this.fill = document.createElement('div');
     this.fill.className = 'gallop-volume-fill';
-    this.fill.style.width = `${player.volume * 100}%`;
+    this.update(player.volume, player.muted);
 
     this.slider.appendChild(this.fill);
     this.sliderWrap.appendChild(this.slider);
@@ -56,6 +55,7 @@ export class VolumeControl {
     const effectiveVolume = muted ? 0 : volume;
     this.fill.style.width = `${effectiveVolume * 100}%`;
 
+    this.muteBtn.setAttribute('aria-label', effectiveVolume === 0 ? 'Unmute' : 'Mute');
     this.muteBtn.innerHTML = '';
     if (muted || volume === 0) {
       this.muteBtn.appendChild(this.iconMuted.cloneNode(true));
